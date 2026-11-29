@@ -48,3 +48,12 @@ tests:
             secret:
               secretName: victoriametrics-creds
               optional: true
+
+  - it: announces stream protocol version 2, the Edge v3.11.0 default
+    template: templates/edge-proxy-configmap.yaml
+    set:
+      edgeProxy.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["config.json"]
+          pattern: '"protocolVersion": 2\b'

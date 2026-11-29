@@ -50,9 +50,9 @@ To proxy requests from Brain to on-prem/internal backends, enable `edgeProxy` an
 kubectl create secret generic nofire-credentials --from-literal=api-key=YOUR_KEY -n nofire-system
 ```
 
-**Supported connection types:** `prometheus`, `loki`, `tempo`, `grafana`, `alertmanager`, `elasticsearch`, `open_search`, `custom_http`, `honeycomb`, `postgres` and `mongodb_atlas`. For any other type the Edge proxy logs `failed to create connector` and skips the entry.
+**Supported connection types:** `prometheus`, `victoriametrics`, `loki`, `tempo`, `grafana`, `alertmanager`, `elasticsearch`, `open_search`, `custom_http`, `honeycomb`, `postgres` and `mongodb_atlas`. For any other type the Edge proxy logs `failed to create connector` and skips the entry.
 
-`victoriametrics` is not in that list yet. The Edge image this chart ships does not build it, so it skips a `victoriametrics` entry in the same way. It works once the chart ships an Edge release with the VictoriaMetrics connector and NOFire accepts the type. Until then, set `type: prometheus` with the same `url`; NOFire then shows the connection as Prometheus. When you later change that entry to `type: victoriametrics`, keep its key. NOFire updates the existing connection to the new type, and its pipelines stay attached.
+`victoriametrics` needs Edge v3.11.0 or later. To switch an existing `prometheus` entry to `victoriametrics`, keep its key. NOFire updates the existing connection to the new type, and its pipelines stay attached.
 
 **Example:**
 
@@ -79,7 +79,7 @@ onPremConnections:
     url: "https://api.internal.example.com"
 
   prod-vm:
-    type: victoriametrics   # not in this chart's Edge image yet; see above
+    type: victoriametrics
     name: "Production VictoriaMetrics"
     secretName: victoriametrics-creds   # holds a token key (bearer auth)
     # Cluster version: vmselect with the tenant in the path (tenant 0 here).
