@@ -478,9 +478,16 @@ edgeProxy:
 
 # On-premises connections map (used when edgeProxy.enabled: true)
 #
-# Supported types: prometheus, loki, tempo, grafana, elasticsearch,
-#   open_search, mongodb_atlas, datadog, cloudwatch, google_cloud_logs,
-#   jaeger, alertmanager, github, gitlab, bitbucket, slack, custom_http, postgres
+# Supported types: prometheus, loki, tempo, grafana, alertmanager,
+#   elasticsearch, open_search, custom_http, honeycomb, postgres,
+#   mongodb_atlas
+#
+# victoriametrics is not supported yet. The Edge image this chart ships logs
+# "failed to create connector" and skips the entry. It works once the chart
+# ships an Edge release with the VictoriaMetrics connector and NOFire accepts
+# the type; until then use type prometheus with the same url. When you later
+# switch an entry to victoriametrics, keep its key: NOFire updates the existing
+# connection to the new type and its pipelines stay attached.
 #
 # Each connection supports:
 #   type:           (required) backend type from list above
@@ -516,6 +523,14 @@ edgeProxy:
 #     secretName: loki-creds
 #     url: "http://loki:3100"
 #     orgId: "tenant1"
+#   prod-vm:
+#     type: victoriametrics   # not in this chart's Edge image yet; see above
+#     enabled: true
+#     name: "Production VictoriaMetrics"
+#     secretName: victoriametrics-creds   # holds a token key (bearer auth)
+#     # Cluster version: vmselect with the tenant in the path (tenant 0 here).
+#     # Single-node version: the server itself, e.g. http://victoria-metrics:8428
+#     url: "http://vmselect:8481/select/0/prometheus"
 #   prod-postgres:
 #     type: postgres
 #     enabled: true
