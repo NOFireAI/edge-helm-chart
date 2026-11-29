@@ -7,9 +7,9 @@ image:
   repository: nofireai/edge
   pullPolicy: Always
   # Overrides the image tag, which otherwise defaults to the chart appVersion.
-  # Released tags carry the "v" prefix (nofireai/edge:v3.10.2); a bare "3.10.2"
+  # Released tags carry the "v" prefix (nofireai/edge:v3.11.0); a bare "3.11.0"
   # does not exist in the registry.
-  tag: "v3.10.2"
+  tag: "v3.11.0"
 
 # Image pull secrets
 imagePullSecrets: []
@@ -437,7 +437,10 @@ edgeProxy:
     maxConcurrent: 10
     keepaliveTime: "30s"
     keepaliveTimeout: "10s"
-    protocolVersion: 1
+    # 2 tells NOFire that the agent routes a request by its connector key, which
+    # Edge v3.11.0 and later do. It requires image.tag v3.11.0 or later; set it
+    # to 1 when you pin an older image.
+    protocolVersion: 2
 
   # HTTP client settings for backend connections
   http:
@@ -478,16 +481,14 @@ edgeProxy:
 
 # On-premises connections map (used when edgeProxy.enabled: true)
 #
-# Supported types: prometheus, loki, tempo, grafana, alertmanager,
-#   elasticsearch, open_search, custom_http, honeycomb, postgres,
+# Supported types: prometheus, victoriametrics, loki, tempo, grafana,
+#   alertmanager, elasticsearch, open_search, custom_http, honeycomb, postgres,
 #   mongodb_atlas
 #
-# victoriametrics is not supported yet. The Edge image this chart ships logs
-# "failed to create connector" and skips the entry. It works once the chart
-# ships an Edge release with the VictoriaMetrics connector and NOFire accepts
-# the type; until then use type prometheus with the same url. When you later
-# switch an entry to victoriametrics, keep its key: NOFire updates the existing
-# connection to the new type and its pipelines stay attached.
+# victoriametrics needs Edge v3.11.0 or later; an older image logs "failed to
+# create connector" and skips the entry. To switch an existing prometheus entry
+# to victoriametrics, keep its key: NOFire updates the existing connection to
+# the new type and its pipelines stay attached.
 #
 # Each connection supports:
 #   type:           (required) backend type from list above
@@ -524,7 +525,7 @@ edgeProxy:
 #     url: "http://loki:3100"
 #     orgId: "tenant1"
 #   prod-vm:
-#     type: victoriametrics   # not in this chart's Edge image yet; see above
+#     type: victoriametrics
 #     enabled: true
 #     name: "Production VictoriaMetrics"
 #     secretName: victoriametrics-creds   # holds a token key (bearer auth)

@@ -2,8 +2,8 @@ apiVersion: v2
 name: nofire-edge
 description: A Helm chart for Kubernetes Resource Graph & Causal Analysis
 type: application
-version: 0.10.2
-appVersion: "v3.10.2"
+version: 0.11.0
+appVersion: "v3.11.0"
 keywords:
   - kubernetes
   - monitoring
