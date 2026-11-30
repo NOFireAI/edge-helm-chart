@@ -1,0 +1,8 @@
+edgeProxy:
+  enabled: true
+onPremConnections:
+  prod-vl:
+    type: victorialogs
+    url: http://victorialogs:9428
+    accountId: 1000000
+    projectId: 4294967295
