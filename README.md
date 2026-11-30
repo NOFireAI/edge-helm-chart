@@ -50,9 +50,11 @@ To proxy requests from Brain to on-prem/internal backends, enable `edgeProxy` an
 kubectl create secret generic nofire-credentials --from-literal=api-key=YOUR_KEY -n nofire-system
 ```
 
-**Supported connection types:** `prometheus`, `victoriametrics`, `loki`, `tempo`, `grafana`, `alertmanager`, `elasticsearch`, `open_search`, `custom_http`, `honeycomb`, `postgres` and `mongodb_atlas`. For any other type the Edge proxy logs `failed to create connector` and skips the entry.
+**Supported connection types:** `prometheus`, `victoriametrics`, `victorialogs`, `victoriatraces`, `loki`, `tempo`, `grafana`, `alertmanager`, `elasticsearch`, `open_search`, `custom_http`, `honeycomb`, `postgres` and `mongodb_atlas`. For any other type the Edge proxy logs `failed to create connector` and skips the entry.
 
 `victoriametrics` needs Edge v3.11.0 or later. To switch an existing `prometheus` entry to `victoriametrics`, keep its key. NOFire updates the existing connection to the new type, and its pipelines stay attached.
+
+`victorialogs` and `victoriatraces` need the first Edge release that includes the `victorialogs` and `victoriatraces` connectors. The Edge v3.11.0 image this chart deploys by default logs `failed to create connector` and skips those entries. For a multitenant VictoriaLogs, set `accountId` and `projectId`. The agent sends them as the `AccountID` and `ProjectID` headers. An unquoted `0` is left out of the config, and VictoriaLogs then reads tenant 0, its default.
 
 **Example:**
 
@@ -85,6 +87,19 @@ onPremConnections:
     # Cluster version: vmselect with the tenant in the path (tenant 0 here).
     # Single-node version: the server itself, e.g. http://victoria-metrics:8428
     url: "http://vmselect.monitoring:8481/select/0/prometheus"
+
+  prod-vl:
+    type: victorialogs
+    name: "Production VictoriaLogs"
+    secretName: victorialogs-creds   # optional, holds a token key
+    url: "http://victorialogs:9428"
+    accountId: "0"                   # optional, multitenant VictoriaLogs
+    projectId: "0"
+
+  prod-vt:
+    type: victoriatraces
+    name: "Production VictoriaTraces"
+    url: "http://victoriatraces:10428"
 ```
 
 **Notes:**

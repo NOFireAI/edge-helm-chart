@@ -481,14 +481,20 @@ edgeProxy:
 
 # On-premises connections map (used when edgeProxy.enabled: true)
 #
-# Supported types: prometheus, victoriametrics, loki, tempo, grafana,
-#   alertmanager, elasticsearch, open_search, custom_http, honeycomb, postgres,
-#   mongodb_atlas
+# Supported types: prometheus, victoriametrics, victorialogs, victoriatraces,
+#   loki, tempo, grafana, alertmanager, elasticsearch, open_search, custom_http,
+#   honeycomb, postgres, mongodb_atlas
 #
 # victoriametrics needs Edge v3.11.0 or later; an older image logs "failed to
 # create connector" and skips the entry. To switch an existing prometheus entry
 # to victoriametrics, keep its key: NOFire updates the existing connection to
 # the new type and its pipelines stay attached.
+#
+# victorialogs and victoriatraces need the first Edge release that includes
+# the victorialogs and victoriatraces connectors. The Edge v3.11.0 image this
+# chart deploys by default logs "failed to create connector" and skips those
+# entries. An unquoted accountId or projectId of 0 is left out of the config,
+# and VictoriaLogs then reads tenant 0, its default.
 #
 # Each connection supports:
 #   type:           (required) backend type from list above
@@ -497,6 +503,8 @@ edgeProxy:
 #   secretName:     (optional) K8s secret name for credentials (username/password/token)
 #   url:            (required for most types) backend service base URL
 #   orgId:          (optional) Loki multi-tenant org ID (X-Scope-OrgID header)
+#   accountId:      (optional) VictoriaLogs tenant, sent as the AccountID header
+#   projectId:      (optional) VictoriaLogs tenant, sent as the ProjectID header
 #   index:          (optional) Elasticsearch/OpenSearch index pattern
 #   datasourceUID:  (optional) Tempo datasource UID
 #   tlsEnabled:     (optional) enable TLS for backend connection
@@ -532,6 +540,17 @@ edgeProxy:
 #     # Cluster version: vmselect with the tenant in the path (tenant 0 here).
 #     # Single-node version: the server itself, e.g. http://victoria-metrics:8428
 #     url: "http://vmselect:8481/select/0/prometheus"
+#   prod-vl:
+#     type: victorialogs
+#     name: "Production VictoriaLogs"
+#     secretName: victorialogs-creds   # optional, holds a token key
+#     url: "http://victorialogs:9428"
+#     accountId: "0"                   # optional, multitenant VictoriaLogs
+#     projectId: "0"
+#   prod-vt:
+#     type: victoriatraces
+#     name: "Production VictoriaTraces"
+#     url: "http://victoriatraces:10428"
 #   prod-postgres:
 #     type: postgres
 #     enabled: true
