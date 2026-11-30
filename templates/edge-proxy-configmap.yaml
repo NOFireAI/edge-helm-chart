@@ -55,6 +55,14 @@ data:
             {{- if $conn.orgId }},
             "orgId": {{ $conn.orgId | quote }}
             {{- end }}
+            {{- /* A number from a values file is a float64; quote would print 1000000 as "1e+06", which Edge rejects. */}}
+            {{- range $field := list "accountId" "projectId" }}
+            {{- $tenant := index $conn $field }}
+            {{- if $tenant }}
+            {{- if and (kindIs "float64" $tenant) (eq $tenant (floor $tenant)) }}{{ $tenant = int64 $tenant }}{{ end }},
+            {{ $field | quote }}: {{ $tenant | toString | quote }}
+            {{- end }}
+            {{- end }}
             {{- if $conn.index }},
             "index": {{ $conn.index | quote }}
             {{- end }}

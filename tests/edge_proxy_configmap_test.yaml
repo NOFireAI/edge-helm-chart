@@ -78,6 +78,97 @@ tests:
           path: data["config.json"]
           pattern: '"prod-vt": \{\s*"type": "victoriatraces",\s*"enabled": true,\s*"name": "Production VictoriaTraces",\s*"details": \{\s*"url": "http://victoriatraces:10428"\s*\}'
 
+  - it: renders the victorialogs tenant fields as strings
+    template: templates/edge-proxy-configmap.yaml
+    set:
+      edgeProxy.enabled: true
+      onPremConnections:
+        prod-vl:
+          type: victorialogs
+          url: http://victorialogs:9428
+          accountId: "1"
+          projectId: "2"
+    asserts:
+      - matchRegex:
+          path: data["config.json"]
+          pattern: '"prod-vl": \{[^}]*"url": "http://victorialogs:9428",\s*"accountId": "1",\s*"projectId": "2"\s*\}'
+
+  # A number read from a values file is a float64. Without the conversion
+  # 1000000 renders as "1e+06", and Edge fails to create the connector.
+  - it: renders a large unquoted tenant from a values file as a whole number
+    template: templates/edge-proxy-configmap.yaml
+    values:
+      - values/victorialogs-large-tenant.yaml
+    asserts:
+      - matchRegex:
+          path: data["config.json"]
+          pattern: '"prod-vl": \{[^}]*"url": "http://victorialogs:9428",\s*"accountId": "1000000",\s*"projectId": "4294967295"\s*\}'
+
+  - it: leaves the tenant fields out of a victorialogs entry that sets none
+    template: templates/edge-proxy-configmap.yaml
+    set:
+      edgeProxy.enabled: true
+      onPremConnections:
+        prod-vl:
+          type: victorialogs
+          url: http://victorialogs:9428
+    asserts:
+      - notMatchRegex:
+          path: data["config.json"]
+          pattern: '"accountId"'
+      - notMatchRegex:
+          path: data["config.json"]
+          pattern: '"projectId"'
+
+  # An unquoted 0 is a YAML int, and the template's if skips a zero int, so
+  # the agent gets no header and reads tenant 0, the VictoriaLogs default. A
+  # quoted "0" renders.
+  - it: drops an unquoted zero tenant and renders a quoted one
+    template: templates/edge-proxy-configmap.yaml
+    set:
+      edgeProxy.enabled: true
+      onPremConnections:
+        vl-int:
+          type: victorialogs
+          url: http://victorialogs:9428
+          accountId: 0
+          projectId: 0
+        vl-str:
+          type: victorialogs
+          url: http://victorialogs:9428
+          accountId: "0"
+          projectId: "0"
+    asserts:
+      - matchRegex:
+          path: data["config.json"]
+          pattern: '"vl-int": \{[^}]*"url": "http://victorialogs:9428"\s*\}'
+      - matchRegex:
+          path: data["config.json"]
+          pattern: '"vl-str": \{[^}]*"url": "http://victorialogs:9428",\s*"accountId": "0",\s*"projectId": "0"\s*\}'
+
+  - it: renders two victorialogs entries with different tenants under two keys
+    template: templates/edge-proxy-configmap.yaml
+    set:
+      edgeProxy.enabled: true
+      onPremConnections:
+        vl-team-a:
+          type: victorialogs
+          url: http://vlselect.logs:9471
+          accountId: "1"
+          projectId: "0"
+        vl-team-b:
+          type: victorialogs
+          url: http://vlselect.logs:9471
+          accountId: "2"
+          projectId: "5"
+    asserts:
+      - matchRegex:
+          path: data["config.json"]
+          pattern: '"vl-team-a": \{\s*"type": "victorialogs",[^}]*"accountId": "1",\s*"projectId": "0"\s*\}'
+      - matchRegex:
+          path: data["config.json"]
+          pattern: '"vl-team-b": \{\s*"type": "victorialogs",[^}]*"accountId": "2",\s*"projectId": "5"\s*\}'
+
   - it: announces stream protocol version 2, the Edge v3.11.0 default
     template: templates/edge-proxy-configmap.yaml
     set:
