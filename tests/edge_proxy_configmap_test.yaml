@@ -49,6 +49,35 @@ tests:
               secretName: victoriametrics-creds
               optional: true
 
+  - it: renders a victorialogs connection with its url and secret
+    template: templates/edge-proxy-configmap.yaml
+    set:
+      edgeProxy.enabled: true
+      onPremConnections:
+        prod-vl:
+          type: victorialogs
+          name: Production VictoriaLogs
+          secretName: victorialogs-creds
+          url: http://victorialogs:9428
+    asserts:
+      - matchRegex:
+          path: data["config.json"]
+          pattern: '"prod-vl": \{\s*"type": "victorialogs",\s*"enabled": true,\s*"name": "Production VictoriaLogs",\s*"secretName": "victorialogs-creds",\s*"details": \{\s*"url": "http://victorialogs:9428"\s*\}'
+
+  - it: renders a victoriatraces connection with its url
+    template: templates/edge-proxy-configmap.yaml
+    set:
+      edgeProxy.enabled: true
+      onPremConnections:
+        prod-vt:
+          type: victoriatraces
+          name: Production VictoriaTraces
+          url: http://victoriatraces:10428
+    asserts:
+      - matchRegex:
+          path: data["config.json"]
+          pattern: '"prod-vt": \{\s*"type": "victoriatraces",\s*"enabled": true,\s*"name": "Production VictoriaTraces",\s*"details": \{\s*"url": "http://victoriatraces:10428"\s*\}'
+
   - it: announces stream protocol version 2, the Edge v3.11.0 default
     template: templates/edge-proxy-configmap.yaml
     set:
