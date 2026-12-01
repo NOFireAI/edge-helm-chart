@@ -54,7 +54,7 @@ kubectl create secret generic nofire-credentials --from-literal=api-key=YOUR_KEY
 
 `victoriametrics` needs Edge v3.11.0 or later. To switch an existing `prometheus` entry to `victoriametrics`, keep its key. NOFire updates the existing connection to the new type, and its pipelines stay attached.
 
-`victorialogs` and `victoriatraces` need the first Edge release that includes the `victorialogs` and `victoriatraces` connectors. The Edge v3.11.0 image this chart deploys by default logs `failed to create connector` and skips those entries. For a multitenant VictoriaLogs, set `accountId` and `projectId`. The agent sends them as the `AccountID` and `ProjectID` headers. An unquoted `0` is left out of the config, and VictoriaLogs then reads tenant 0, its default.
+`victorialogs` and `victoriatraces` need Edge v3.12.0 or later. An older image logs `failed to create connector` and skips the entry. `victoriatraces` takes no `accountId` or `projectId`: Edge refuses an entry that sets one. For a multitenant VictoriaLogs, set `accountId` and `projectId`. The agent sends them as the `AccountID` and `ProjectID` headers. An unquoted `0` is left out of the config, and VictoriaLogs then reads tenant 0, its default.
 
 **Example:**
 
