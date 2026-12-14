@@ -36,6 +36,10 @@ helm install nofire-edge nofire/nofire-edge \
 | `progressDeadlineSeconds` | Rollout stall deadline in seconds before `Progressing=False` | `600` | No |
 | `edgeProxy.strategy` | Rollout strategy for `edge-proxy` when `edgeProxy.enabled` is true (`maxSurge: 1`, `maxUnavailable: 0`) | `RollingUpdate (1/0)` | No |
 | `edgeProxy.progressDeadlineSeconds` | Rollout stall deadline in seconds for `edge-proxy` | `600` | No |
+| `edgeProxy.readinessProbe.httpGet.path` | Readiness path for `edge-proxy`. `/readyz` answers 200 once the stream to NOFire is connected and 503 from `SIGTERM` on. It needs Edge v3.13.0 or later: set `/healthz` when you pin an older image. | `/readyz` | No |
+| `edgeProxy.livenessProbe.httpGet.path` | Liveness path for `edge-proxy`. `/healthz` answers 200 while the process runs. | `/healthz` | No |
+| `edgeProxy.terminationGracePeriodSeconds` | Seconds Kubernetes waits after `SIGTERM` before it kills the `edge-proxy` pod. The proxy waits up to 35s for the requests it took, then closes the stream. An explicit `0` is kept; `null` or an unset key (for example after `helm upgrade --reuse-values` from 0.12.0) renders `60`. | `60` | No |
+| `edgeProxy.stream.protocolVersion` | Stream protocol version the agent announces. `3` needs Edge v3.13.0 or later; set `2` for v3.11.0 to v3.12.x and `1` for older images. | `3` | No |
 | `godebug` | `GODEBUG` for the edge and edge-proxy containers. The default turns off MPTCP listeners (CVE-2026-98432). `""` omits it; a `GODEBUG` entry in `env` overrides it on edge. | `multipathtcp=0` | No |
 
 ## Edge Proxy (On-Prem Connections)
