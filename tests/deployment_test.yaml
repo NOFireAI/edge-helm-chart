@@ -59,7 +59,7 @@ tests:
               maxSurge: 1
       - equal:
           path: spec.template.spec.containers[0].image
-          value: nofireai/edge:v3.12.0
+          value: nofireai/edge:v3.13.0
   - it: defaults edge-proxy Deployment to zero-downtime RollingUpdate and explicit progressDeadlineSeconds
     template: templates/edge-proxy-deployment.yaml
     set:
@@ -80,7 +80,7 @@ tests:
               maxSurge: 1
       - equal:
           path: spec.template.spec.containers[0].image
-          value: nofireai/edge-proxy:v3.12.0
+          value: nofireai/edge-proxy:v3.13.0
   - it: probes edge-proxy readiness on /readyz and liveness on /healthz
     template: templates/edge-proxy-deployment.yaml
     set:
