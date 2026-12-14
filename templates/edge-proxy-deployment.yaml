@@ -31,6 +31,8 @@ spec:
       {{- end }}
       serviceAccountName: {{ include "nofire-edge.edgeProxy.serviceAccountName" . }}
       restartPolicy: Always
+      {{- /* kindIs "invalid" keeps an explicit 0, and falls back to 60 for null or for a key that --reuse-values from an older release left unset. */}}
+      terminationGracePeriodSeconds: {{ if not (kindIs "invalid" .Values.edgeProxy.terminationGracePeriodSeconds) }}{{ .Values.edgeProxy.terminationGracePeriodSeconds }}{{ else }}60{{ end }}
       containers:
         - name: edge-proxy
           image: {{ include "nofire-edge.edgeProxy.image" . }}

@@ -1,0 +1,7 @@
+# Models `helm upgrade --reuse-values` from a 0.12.0 release, which had no
+# edgeProxy.terminationGracePeriodSeconds: the key reaches the template unset.
+# helm-unittest always merges the chart's values.yaml, so the null removes the
+# 0.13.0 default to get the same unset key.
+edgeProxy:
+  enabled: true
+  terminationGracePeriodSeconds: null
