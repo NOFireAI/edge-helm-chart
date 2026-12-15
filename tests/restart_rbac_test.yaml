@@ -1,0 +1,234 @@
+suite: restart command rbac
+templates:
+  - templates/restart-rbac.yaml
+  - templates/rbac.yaml
+release:
+  name: nofire-edge
+  namespace: nofire-system
+tests:
+  # Negative cases first.
+  - it: renders no Role or RoleBinding with the default values
+    template: templates/restart-rbac.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: keeps the default ClusterRole read-only
+    template: templates/rbac.yaml
+    documentSelector:
+      path: kind
+      value: ClusterRole
+    asserts:
+      - lengthEqual:
+          path: rules
+          count: 11
+      - notContains:
+          path: rules[*].verbs
+          content: patch
+      - equal:
+          path: rules[1]
+          value:
+            apiGroups: [apps]
+            resources: [deployments, statefulsets, daemonsets, replicasets]
+            verbs: [get, list, watch]
+
+  - it: renders no Role or RoleBinding when restart is disabled with lists set
+    template: templates/restart-rbac.yaml
+    set:
+      config.publisher.commandPoll.restart.enabled: false
+      config.publisher.commandPoll.restart.namespaces: [production]
+      config.publisher.commandPoll.restart.signingKeys: ["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="]
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: fails when restart is enabled with no namespaces
+    template: templates/restart-rbac.yaml
+    set:
+      config.publisher.commandPoll.restart.enabled: true
+      config.publisher.commandPoll.restart.signingKeys: ["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="]
+    asserts:
+      - failedTemplate:
+          errorPattern: config.publisher.commandPoll.restart.namespaces is empty
+
+  - it: fails when restart is enabled with no signing keys
+    template: templates/restart-rbac.yaml
+    set:
+      config.publisher.commandPoll.restart.enabled: true
+      config.publisher.commandPoll.restart.namespaces: [production]
+    asserts:
+      - failedTemplate:
+          errorPattern: config.publisher.commandPoll.restart.signingKeys is empty
+
+  - it: fails on a namespace that is not a DNS-1123 label
+    template: templates/restart-rbac.yaml
+    set:
+      config.publisher.commandPoll.restart.enabled: true
+      config.publisher.commandPoll.restart.namespaces: [Prod_1]
+      config.publisher.commandPoll.restart.signingKeys: ["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="]
+    asserts:
+      - failedTemplate:
+          errorPattern: entry "Prod_1" is not a valid namespace name
+
+  - it: fails on a wildcard namespace
+    template: templates/restart-rbac.yaml
+    set:
+      config.publisher.commandPoll.restart.enabled: true
+      config.publisher.commandPoll.restart.namespaces: ["*"]
+      config.publisher.commandPoll.restart.signingKeys: ["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="]
+    asserts:
+      - failedTemplate:
+          errorPattern: entry "\*" is not a valid namespace name
+
+  - it: fails on a namespace longer than 63 characters
+    template: templates/restart-rbac.yaml
+    set:
+      config.publisher.commandPoll.restart.enabled: true
+      config.publisher.commandPoll.restart.namespaces: [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]
+      config.publisher.commandPoll.restart.signingKeys: ["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="]
+    asserts:
+      - failedTemplate:
+          errorPattern: is not a valid namespace name
+
+  - it: fails on a repeated namespace
+    template: templates/restart-rbac.yaml
+    set:
+      config.publisher.commandPoll.restart.enabled: true
+      config.publisher.commandPoll.restart.namespaces: [production, staging, production]
+      config.publisher.commandPoll.restart.signingKeys: ["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="]
+    asserts:
+      - failedTemplate:
+          errorPattern: lists "production" more than once
+
+  - it: renders no Role or RoleBinding when rbac.create is false
+    template: templates/restart-rbac.yaml
+    set:
+      rbac.create: false
+      config.publisher.commandPoll.restart.enabled: true
+      config.publisher.commandPoll.restart.namespaces: [production, staging]
+      config.publisher.commandPoll.restart.signingKeys: ["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="]
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  # Enabled with two namespaces and one key. The template renders, per listed
+  # namespace in order, a Role then its RoleBinding: four documents in all.
+  - it: renders exactly two Roles and two RoleBindings, one pair per listed namespace
+    template: templates/restart-rbac.yaml
+    set: &enabled
+      config.publisher.commandPoll.restart.enabled: true
+      config.publisher.commandPoll.restart.namespaces: [production, staging]
+      config.publisher.commandPoll.restart.signingKeys: ["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="]
+    asserts:
+      - hasDocuments:
+          count: 4
+      - isKind:
+          of: Role
+        documentIndex: 0
+      - equal:
+          path: metadata.namespace
+          value: production
+        documentIndex: 0
+      - isKind:
+          of: RoleBinding
+        documentIndex: 1
+      - equal:
+          path: metadata.namespace
+          value: production
+        documentIndex: 1
+      - isKind:
+          of: Role
+        documentIndex: 2
+      - equal:
+          path: metadata.namespace
+          value: staging
+        documentIndex: 2
+      - isKind:
+          of: RoleBinding
+        documentIndex: 3
+      - equal:
+          path: metadata.namespace
+          value: staging
+        documentIndex: 3
+
+  - it: gives each Role exactly get and patch on apps/deployments
+    template: templates/restart-rbac.yaml
+    set: *enabled
+    documentSelector:
+      path: kind
+      value: Role
+      matchMany: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: nofire-edge-restart
+      - equal:
+          path: rules
+          value:
+            - apiGroups: [apps]
+              resources: [deployments]
+              verbs: [get, patch]
+      - equal:
+          path: metadata.labels["app.kubernetes.io/name"]
+          value: nofire-edge
+      - equal:
+          path: metadata.labels["app.kubernetes.io/instance"]
+          value: nofire-edge
+
+  - it: binds each Role to the agent's ServiceAccount in the release namespace
+    template: templates/restart-rbac.yaml
+    set: *enabled
+    documentSelector:
+      path: kind
+      value: RoleBinding
+      matchMany: true
+    asserts:
+      - equal:
+          path: metadata.name
+          value: nofire-edge-restart
+      - equal:
+          path: roleRef
+          value:
+            apiGroup: rbac.authorization.k8s.io
+            kind: Role
+            name: nofire-edge-restart
+      - equal:
+          path: subjects
+          value:
+            - kind: ServiceAccount
+              name: nofire-edge
+              namespace: nofire-system
+
+  - it: binds the ServiceAccount the Deployment uses when serviceAccount.name is set
+    template: templates/restart-rbac.yaml
+    set:
+      <<: *enabled
+      serviceAccount.name: custom-sa
+    documentSelector:
+      path: kind
+      value: RoleBinding
+      matchMany: true
+    asserts:
+      - equal:
+          path: subjects[0].name
+          value: custom-sa
+
+  - it: keeps the ClusterRole read-only with restart enabled
+    template: templates/rbac.yaml
+    set: *enabled
+    documentSelector:
+      path: kind
+      value: ClusterRole
+    asserts:
+      - lengthEqual:
+          path: rules
+          count: 11
+      - notContains:
+          path: rules[*].verbs
+          content: patch
+      - equal:
+          path: rules[1]
+          value:
+            apiGroups: [apps]
+            resources: [deployments, statefulsets, daemonsets, replicasets]
+            verbs: [get, list, watch]

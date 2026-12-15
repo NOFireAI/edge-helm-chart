@@ -331,6 +331,26 @@ config:
     heartbeat:
       url: ""
       interval: "10s"
+    # Commands from the NOFire AI Control Room.
+    commandPoll:
+      # Restart command, off by default. When enabled, the agent restarts a
+      # Deployment (a rollout restart: it patches the pod template annotations)
+      # in one of the namespaces below when the Control Room asks with a signed
+      # command. Needs an agent version that supports the restart command.
+      # With rbac.create the chart adds a Role and RoleBinding with get and
+      # patch on Deployments in each listed namespace; the ClusterRole stays
+      # read-only. The block is left out of config.json while disabled.
+      restart:
+        enabled: false
+        # Exact namespace names (lowercase DNS-1123 labels, no wildcard, no
+        # duplicates). Required when enabled.
+        namespaces: []
+        # - production
+        # - staging
+        # Public keys of the NOFire AI Control Room, copied from the Control
+        # Room: standard base64, one key per entry. Required when enabled.
+        signingKeys: []
+        # - "<public key from the Control Room>"
 
   # ConfigMap value capture. Hash-by-default so raw customer configuration never
   # leaves the cluster. Set clearText: true to send values verbatim (still

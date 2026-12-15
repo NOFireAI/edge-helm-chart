@@ -1,0 +1,84 @@
+suite: restart command config
+templates:
+  - templates/configmap.yaml
+tests:
+  # Negative cases first.
+  - it: leaves commandPoll out of the default config.json
+    asserts:
+      - notMatchRegex:
+          path: data["config.json"]
+          pattern: commandPoll
+
+  - it: leaves commandPoll out of config.json when restart is disabled with lists set
+    set:
+      config.publisher.commandPoll.restart.enabled: false
+      config.publisher.commandPoll.restart.namespaces: [production]
+      config.publisher.commandPoll.restart.signingKeys: ["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="]
+    asserts:
+      - notMatchRegex:
+          path: data["config.json"]
+          pattern: commandPoll
+
+  - it: fails when restart is enabled with no namespaces
+    set:
+      config.publisher.commandPoll.restart.enabled: true
+      config.publisher.commandPoll.restart.signingKeys: ["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="]
+    asserts:
+      - failedTemplate:
+          errorPattern: config.publisher.commandPoll.restart.namespaces is empty
+
+  - it: fails when restart is enabled with no signing keys, even without RBAC
+    set:
+      rbac.create: false
+      config.publisher.commandPoll.restart.enabled: true
+      config.publisher.commandPoll.restart.namespaces: [production]
+    asserts:
+      - failedTemplate:
+          errorPattern: config.publisher.commandPoll.restart.signingKeys is empty
+
+  - it: fails on a bad namespace even without RBAC
+    set:
+      rbac.create: false
+      config.publisher.commandPoll.restart.enabled: true
+      config.publisher.commandPoll.restart.namespaces: [prod.eu]
+      config.publisher.commandPoll.restart.signingKeys: ["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="]
+    asserts:
+      - failedTemplate:
+          errorPattern: entry "prod.eu" is not a valid namespace name
+
+  - it: fails on a signing key that is not standard base64
+    set:
+      config.publisher.commandPoll.restart.enabled: true
+      config.publisher.commandPoll.restart.namespaces: [production]
+      config.publisher.commandPoll.restart.signingKeys: ["not base64!"]
+    asserts:
+      - failedTemplate:
+          errorPattern: signingKeys entry "not base64!" is not standard base64
+
+  - it: fails on an unknown key under restart
+    set:
+      config.publisher.commandPoll.restart.namespace: [production]
+    asserts:
+      - failedTemplate:
+          errorPattern: restart has unknown key "namespace"
+
+  - it: renders the restart block when rbac.create is false
+    set:
+      rbac.create: false
+      config.publisher.commandPoll.restart.enabled: true
+      config.publisher.commandPoll.restart.namespaces: [production, staging]
+      config.publisher.commandPoll.restart.signingKeys: ["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="]
+    asserts:
+      - matchRegex:
+          path: data["config.json"]
+          pattern: '"commandPoll": \{\s*"restart": \{"enabled":true,"namespaces":\["production","staging"\],"signingKeys":\["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="\]\}'
+
+  - it: renders the restart block inside publisher when enabled
+    set:
+      config.publisher.commandPoll.restart.enabled: true
+      config.publisher.commandPoll.restart.namespaces: [production, staging]
+      config.publisher.commandPoll.restart.signingKeys: ["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="]
+    asserts:
+      - matchRegex:
+          path: data["config.json"]
+          pattern: '"heartbeat": \{[^}]*\},\s*"commandPoll": \{\s*"restart": \{"enabled":true,"namespaces":\["production","staging"\],"signingKeys":\["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="\]\}\s*\}\s*\},\s*"netobs"'
