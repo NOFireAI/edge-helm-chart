@@ -243,3 +243,55 @@ there wins.
   value: {{ $godebug | quote }}
 {{- end -}}
 {{- end -}}
+
+{{- /*
+nofire-edge.restartCommandJson: the Edge publisher.commandPoll.restart object
+when config.publisher.commandPoll.restart.enabled is true, else "". It holds
+all the checks for the restart command, so the ConfigMap and the Roles in
+restart-rbac.yaml fail the render the same way. A missing commandPoll key
+(an upgrade with --reuse-values from an older chart) counts as disabled.
+*/ -}}
+{{- define "nofire-edge.restartCommandJson" -}}
+{{- $pub := .Values.config.publisher | default dict -}}
+{{- $cp := index $pub "commandPoll" -}}
+{{- if and (not (kindIs "invalid" $cp)) (not (kindIs "map" $cp)) -}}{{- fail "config.publisher.commandPoll must be a map" -}}{{- end -}}
+{{- range $key, $_ := $cp -}}
+{{- if ne $key "restart" -}}
+{{- fail (printf "config.publisher.commandPoll has unknown key %q; the supported key is restart" $key) -}}
+{{- end -}}
+{{- end -}}
+{{- $cp = $cp | default dict -}}
+{{- $src := index $cp "restart" -}}
+{{- if and (not (kindIs "invalid" $src)) (not (kindIs "map" $src)) -}}{{- fail "config.publisher.commandPoll.restart must be a map" -}}{{- end -}}
+{{- range $key, $_ := $src -}}
+{{- if not (has $key (list "enabled" "namespaces" "signingKeys")) -}}
+{{- fail (printf "config.publisher.commandPoll.restart has unknown key %q; supported keys are enabled, namespaces and signingKeys" $key) -}}
+{{- end -}}
+{{- end -}}
+{{- $out := dict "enabled" false "namespaces" list "signingKeys" list -}}
+{{- $_ := include "nofire-edge.typedPick" (dict "src" $src "path" "config.publisher.commandPoll.restart" "out" $out "spec" (dict "enabled" "bool" "namespaces" "strlist" "signingKeys" "strlist")) -}}
+{{- if $out.enabled -}}
+{{- if not $out.namespaces -}}
+{{- fail "config.publisher.commandPoll.restart.enabled is true but config.publisher.commandPoll.restart.namespaces is empty; list the namespaces whose Deployments the agent may restart" -}}
+{{- end -}}
+{{- if not $out.signingKeys -}}
+{{- fail "config.publisher.commandPoll.restart.enabled is true but config.publisher.commandPoll.restart.signingKeys is empty; paste the public keys from the NOFire AI Control Room" -}}
+{{- end -}}
+{{- $seen := list -}}
+{{- range $ns := $out.namespaces -}}
+{{- if not (and (le (len $ns) 63) (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $ns)) -}}
+{{- fail (printf "config.publisher.commandPoll.restart.namespaces entry %q is not a valid namespace name (a lowercase DNS-1123 label of at most 63 characters, no wildcard)" $ns) -}}
+{{- end -}}
+{{- if has $ns $seen -}}
+{{- fail (printf "config.publisher.commandPoll.restart.namespaces lists %q more than once" $ns) -}}
+{{- end -}}
+{{- $seen = append $seen $ns -}}
+{{- end -}}
+{{- range $key := $out.signingKeys -}}
+{{- if not (and (eq (mod (len $key) 4) 0) (regexMatch "^[A-Za-z0-9+/]+={0,2}$" $key)) -}}
+{{- fail (printf "config.publisher.commandPoll.restart.signingKeys entry %q is not standard base64" $key) -}}
+{{- end -}}
+{{- end -}}
+{{- $out | toJson -}}
+{{- end -}}
+{{- end -}}

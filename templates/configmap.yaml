@@ -87,6 +87,12 @@ data:
           "url": {{ .Values.config.publisher.heartbeat.url | default "" | quote }},
           "interval": {{ .Values.config.publisher.heartbeat.interval | quote }}
         }
+        {{- /* Rendered only when enabled, so the default config.json (and checksum/config) stays as before. */}}
+        {{- with include "nofire-edge.restartCommandJson" . }},
+        "commandPoll": {
+          "restart": {{ . }}
+        }
+        {{- end }}
       },
       "netobs": {
         "enabled": {{ .Values.config.netobs.enabled | default false }},

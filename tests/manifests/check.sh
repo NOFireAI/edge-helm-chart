@@ -4,8 +4,10 @@
 # routing kinds but not services (its list differs from the chart default,
 # which has services), the ClusterRole can read endpoints and the CronJob,
 # PriorityClass, RBAC, Calico, IngressClass, Gateway API and Traefik kinds and
-# the admission webhook configuration kinds, and the image tag
-# matches the chart appVersion. Needs yq and jq.
+# the admission webhook configuration kinds, every ClusterRole rule is
+# read-only and there is no Role (the restart command is off here: no
+# commandPoll in config.json), and the image tag matches the chart appVersion.
+# Needs yq and jq.
 # Usage: tests/manifests/check.sh
 set -euo pipefail
 
@@ -28,6 +30,7 @@ check "kube.resources has Gateway API httproutes and referencegrants" \
 check "kube.resources has Traefik ingressroutes and traefikservices" \
   jq -e '(.kube.resources | index("ingressroutes")) and (.kube.resources | index("traefikservices"))' <<<"$cfg"
 check "kube.resources has no services" jq -e '.kube.resources | index("services") | not' <<<"$cfg"
+check "config.json has no commandPoll (restart command off)" jq -e '.publisher | has("commandPoll") | not' <<<"$cfg"
 
 role="$(yq -o=json 'select(.kind == "ClusterRole")' "$file")"
 check "ClusterRole core rule has endpoints" \
@@ -50,6 +53,11 @@ check "ClusterRole reads both admission webhook configuration kinds" \
   jq -e '.rules[] | select(.apiGroups == ["admissionregistration.k8s.io"])
     | (.resources | index("mutatingwebhookconfigurations")) and (.resources | index("validatingwebhookconfigurations"))
     and .verbs == ["get", "list", "watch"]' <<<"$role"
+
+check "every ClusterRole rule is get, list and watch only" \
+  jq -e 'all(.rules[]; .verbs == ["get", "list", "watch"])' <<<"$role"
+check "no Role or RoleBinding" \
+  test -z "$(yq 'select(.kind == "Role" or .kind == "RoleBinding") | .kind' "$file")"
 
 env="$(yq -o=json 'select(.kind == "Deployment") | .spec.template.spec.containers[0].env' "$file")"
 check "edge container sets GODEBUG=multipathtcp=0" \

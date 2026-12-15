@@ -1,0 +1,1 @@
+.publisher | has("commandPoll") | not

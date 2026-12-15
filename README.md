@@ -36,7 +36,35 @@ helm install nofire-edge nofire/nofire-edge \
 | `progressDeadlineSeconds` | Rollout stall deadline in seconds before `Progressing=False` | `600` | No |
 | `edgeProxy.strategy` | Rollout strategy for `edge-proxy` when `edgeProxy.enabled` is true (`maxSurge: 1`, `maxUnavailable: 0`) | `RollingUpdate (1/0)` | No |
 | `edgeProxy.progressDeadlineSeconds` | Rollout stall deadline in seconds for `edge-proxy` | `600` | No |
+| `config.publisher.commandPoll.restart.enabled` | Let the agent restart Deployments in the listed namespaces on a signed command from the NOFire AI Control Room (see [Restart Command](#restart-command)) | `false` | No |
+| `config.publisher.commandPoll.restart.namespaces` | Namespaces where the agent may restart Deployments: exact names, no wildcard. Required when `enabled` is true | `[]` | No |
+| `config.publisher.commandPoll.restart.signingKeys` | Public keys of the NOFire AI Control Room, standard base64, one per entry. Required when `enabled` is true | `[]` | No |
 | `godebug` | `GODEBUG` for the edge and edge-proxy containers. The default turns off MPTCP listeners (CVE-2026-98432). `""` omits it; a `GODEBUG` entry in `env` overrides it on edge. | `multipathtcp=0` | No |
+
+## Restart Command
+
+The agent reads the cluster and does not change it: its ClusterRole grants only `get`, `list` and `watch`. The restart command is the one exception, and it is off by default.
+
+When you turn it on, the agent can restart Deployments in the namespaces you list, when the NOFire AI Control Room asks with a signed command. A restart is a rollout restart: the agent patches the Deployment's pod template annotations, the same as `kubectl rollout restart`. The agent checks each command against the public keys you pin in `signingKeys`; copy them from the NOFire AI Control Room and paste them into your values.
+
+```yaml
+config:
+  publisher:
+    commandPoll:
+      restart:
+        enabled: true
+        namespaces:
+          - production
+          - staging
+        signingKeys:
+          - "<public key from the Control Room>"
+```
+
+- It needs an agent version that supports the restart command.
+- With `rbac.create: true`, the chart adds one Role and one RoleBinding, both named `<fullname>-restart`, in each listed namespace. The Role grants `get` and `patch` on `apps/deployments` and nothing else, bound to the agent's ServiceAccount. With `rbac.create: false`, create the equivalent Roles yourself.
+- The ClusterRole stays read-only. No namespace outside the list is affected.
+- The render fails if `enabled` is true and `namespaces` or `signingKeys` is empty, or if a namespace is not a valid name (a lowercase DNS-1123 label) or is listed twice.
+- With the restart command off (the default), `config.json` has no `commandPoll` block and the chart renders no Role.
 
 ## Edge Proxy (On-Prem Connections)
 

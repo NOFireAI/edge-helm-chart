@@ -1,0 +1,1 @@
+config: {publisher: {commandPoll: {restart: {enabled: false, namespaces: [production], signingKeys: ["AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="]}}}}

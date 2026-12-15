@@ -1,0 +1,39 @@
+{{- /*
+The restart command: when config.publisher.commandPoll.restart.enabled is true,
+one Role and RoleBinding per listed namespace let the agent's ServiceAccount get
+and patch Deployments there (a rollout restart patches the pod template). The
+ClusterRole in rbac.yaml stays read-only.
+*/ -}}
+{{- $restart := include "nofire-edge.restartCommandJson" . -}}
+{{- if and $restart .Values.rbac.create }}
+{{- range $ns := (fromJson $restart).namespaces }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "nofire-edge.fullname" $ }}-restart
+  namespace: {{ $ns }}
+  labels:
+    {{- include "nofire-edge.labels" $ | nindent 4 }}
+rules:
+- apiGroups: ["apps"]
+  resources: ["deployments"]
+  verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "nofire-edge.fullname" $ }}-restart
+  namespace: {{ $ns }}
+  labels:
+    {{- include "nofire-edge.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "nofire-edge.fullname" $ }}-restart
+subjects:
+- kind: ServiceAccount
+  name: {{ include "nofire-edge.serviceAccountName" $ }}
+  namespace: {{ $.Release.Namespace }}
+{{- end }}
+{{- end }}
