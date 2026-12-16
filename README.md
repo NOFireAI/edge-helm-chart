@@ -39,10 +39,10 @@ helm install nofire-edge nofire/nofire-edge \
 | `config.publisher.commandPoll.restart.enabled` | Let the agent restart Deployments in the listed namespaces on a signed command from the NOFire AI Control Room (see [Restart Command](#restart-command)) | `false` | No |
 | `config.publisher.commandPoll.restart.namespaces` | Namespaces where the agent may restart Deployments: exact names, no wildcard. Required when `enabled` is true | `[]` | No |
 | `config.publisher.commandPoll.restart.signingKeys` | Public keys of the NOFire AI Control Room, standard base64, one per entry. Required when `enabled` is true | `[]` | No |
-| `edgeProxy.readinessProbe.httpGet.path` | Readiness path for `edge-proxy`. `/readyz` answers 200 once the stream to NOFire is connected and 503 from `SIGTERM` on. It needs Edge v3.14.0 or later: set `/healthz` when you pin an older image. | `/readyz` | No |
+| `edgeProxy.readinessProbe.httpGet.path` | Readiness path for `edge-proxy`. `/readyz` answers 200 once the stream to NOFire is connected and 503 from `SIGTERM` on. It needs Edge v3.14.0 or later: set `/healthz` when you pin an older image. The chart refuses to render `/readyz` with an image tag older than v3.14.0. | `/readyz` | No |
 | `edgeProxy.livenessProbe.httpGet.path` | Liveness path for `edge-proxy`. `/healthz` answers 200 while the process runs. | `/healthz` | No |
-| `edgeProxy.terminationGracePeriodSeconds` | Seconds Kubernetes waits after `SIGTERM` before it kills the `edge-proxy` pod. The proxy waits up to 35s for the requests it took, then closes the stream. An explicit `0` is kept; `null` or an unset key (for example after `helm upgrade --reuse-values` from 0.13.0) renders `60`. | `60` | No |
-| `edgeProxy.stream.protocolVersion` | Stream protocol version the agent announces. `3` needs Edge v3.14.0 or later; set `2` for v3.11.0 to v3.13.x and `1` for older images. | `3` | No |
+| `edgeProxy.terminationGracePeriodSeconds` | Seconds Kubernetes waits after `SIGTERM` before it kills the `edge-proxy` pod. The proxy waits up to 35s for the requests it took, then closes the stream; its whole shutdown takes about 51s in the worst case, which leaves 9s of headroom. An explicit `0` is kept; `null` or an unset key (for example after `helm upgrade --reuse-values` from 0.13.0) renders `60`. Must be a non-negative integer: `""` or a non-numeric value fails the render. | `60` | No |
+| `edgeProxy.stream.protocolVersion` | Stream protocol version the agent announces. `3` needs Edge v3.14.0 or later; set `2` for v3.11.0 to v3.13.x and `1` for older images. The chart refuses to render `3` with an image tag older than v3.14.0. | `3` | No |
 | `godebug` | `GODEBUG` for the edge and edge-proxy containers. The default turns off MPTCP listeners (CVE-2026-98432). `""` omits it; a `GODEBUG` entry in `env` overrides it on edge. | `multipathtcp=0` | No |
 
 ## Restart Command
@@ -184,6 +184,32 @@ Install with values file:
 ```bash
 helm install nofire-edge nofire/nofire-edge -f values.yaml -n nofire-system --create-namespace
 ```
+
+## Upgrading from 0.13.x or older to 0.14.0
+
+Chart 0.14.0 runs Edge v3.14.0, probes `edge-proxy` readiness on `/readyz`,
+announces stream protocol 3 and gives the `edge-proxy` pod a 60s grace period.
+Edge v3.13.x and older have no `/readyz` endpoint and do not support protocol 3,
+so the chart now fails the render, with a message that names the setting, when
+the `edge-proxy` image tag is older than v3.14.0 and the readiness path is
+`/readyz` or the protocol version is 3 or higher. Tags that are not versions
+(digests, `latest`) are not checked.
+
+- `helm upgrade --reuse-values` keeps every value of the 0.13.0 release,
+  `image.tag: v3.13.0` included. The image does not change: you keep Edge
+  v3.13.0 on `/healthz` with protocol 2. Only `edgeProxy.terminationGracePeriodSeconds`,
+  which 0.13.0 did not have, takes the new default of 60.
+- `helm upgrade --reuse-values --set image.tag=v3.14.0` runs v3.14.0 but keeps
+  the old `/healthz` readiness probe and protocol 2, so a rollout does not wait
+  for the new pod's stream: a rollout can briefly leave no pod connected.
+- Recommended: `helm upgrade --reset-then-reuse-values` (Helm 3.14 or later).
+  It takes the 0.14.0 defaults and reapplies only the values you set yourself.
+  If you pinned `image.tag` (or `edgeProxy.image.tag`) to `v3.13.0` in your
+  own values, for example by copying `examples/production-values.yaml` from
+  0.13.0, that pin comes back and the render fails with the message above.
+  Remove the pin or set it to `v3.14.0`; to stay on v3.13.0, also set
+  `edgeProxy.readinessProbe.httpGet.path=/healthz` and
+  `edgeProxy.stream.protocolVersion=2`.
 
 ## Troubleshooting
 

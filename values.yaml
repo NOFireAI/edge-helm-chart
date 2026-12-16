@@ -461,7 +461,8 @@ edgeProxy:
     # Edge v3.11.0 and later do. 3 also tells NOFire that the agent half-closes
     # the stream on shutdown only after every request it took has sent its
     # reply, which Edge v3.14.0 and later do. Set it to 2 when you pin
-    # image.tag v3.11.0 to v3.13.x, and to 1 for an older image.
+    # image.tag v3.11.0 to v3.13.x, and to 1 for an older image. The chart
+    # fails the render for 3 with an image tag older than v3.14.0.
     protocolVersion: 3
 
   # HTTP client settings for backend connections
@@ -483,9 +484,12 @@ edgeProxy:
 
   # Seconds Kubernetes waits after SIGTERM before it kills the pod. On SIGTERM
   # the edge-proxy stops taking new requests, waits up to 35s for the requests
-  # it took to finish, then closes the stream. 60 covers that drain plus the
-  # HTTP server shutdown. An explicit 0 is kept; null or an unset key (for
-  # example after helm upgrade --reuse-values from 0.13.0) renders 60.
+  # it took to finish, then closes the stream. The worst case is about 51s
+  # (35s drain, 2s flush, 2s stream EOF, 10s HTTP server shutdown, 2s Sentry
+  # flush), which leaves 9s of headroom in 60. An explicit 0 is kept; null or
+  # an unset key (for example after helm upgrade --reuse-values from 0.13.0)
+  # renders 60. "" or a value that is not a non-negative integer fails the
+  # render.
   terminationGracePeriodSeconds: 60
 
   # Service configuration
@@ -498,7 +502,9 @@ edgeProxy:
   # once the edge-proxy has connected its stream to NOFire, and 503 from
   # SIGTERM on, so a rollout waits for the new pod's stream before it stops the
   # old pod. /readyz needs Edge v3.14.0 or later; set readinessProbe.httpGet.path
-  # to /healthz when you pin an older image.
+  # to /healthz (and stream.protocolVersion to 2) when you pin an older image.
+  # The chart fails the render when the image tag is older than v3.14.0 and
+  # the path is /readyz or the protocol version is 3 or higher.
   livenessProbe:
     httpGet:
       path: /healthz
