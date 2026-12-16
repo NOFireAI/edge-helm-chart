@@ -7,9 +7,9 @@ image:
   repository: nofireai/edge
   pullPolicy: Always
   # Overrides the image tag, which otherwise defaults to the chart appVersion.
-  # Released tags carry the "v" prefix (nofireai/edge:v3.12.0); a bare "3.12.0"
+  # Released tags carry the "v" prefix (nofireai/edge:v3.13.0); a bare "3.13.0"
   # does not exist in the registry.
-  tag: "v3.12.0"
+  tag: "v3.13.0"
 
 # Image pull secrets
 imagePullSecrets: []
@@ -438,9 +438,12 @@ edgeProxy:
     keepaliveTime: "30s"
     keepaliveTimeout: "10s"
     # 2 tells NOFire that the agent routes a request by its connector key, which
-    # Edge v3.11.0 and later do. It requires image.tag v3.11.0 or later; set it
-    # to 1 when you pin an older image.
-    protocolVersion: 2
+    # Edge v3.11.0 and later do. 3 also tells NOFire that the agent half-closes
+    # the stream on shutdown only after every request it took has sent its
+    # reply, which Edge v3.13.0 and later do. Set it to 2 when you pin
+    # image.tag v3.11.0 to v3.12.x, and to 1 for an older image. The chart
+    # fails the render for 3 with an image tag older than v3.13.0.
+    protocolVersion: 3
 
   # HTTP client settings for backend connections
   http:
@@ -459,13 +462,29 @@ edgeProxy:
   # Base path for K8s secret volume mounts inside the pod
   secretsPath: "/etc/nofire/secrets"
 
+  # Seconds Kubernetes waits after SIGTERM before it kills the pod. On SIGTERM
+  # the edge-proxy stops taking new requests, waits up to 35s for the requests
+  # it took to finish, then closes the stream. The worst case is about 51s
+  # (35s drain, 2s flush, 2s stream EOF, 10s HTTP server shutdown, 2s Sentry
+  # flush), which leaves 9s of headroom in 60. An explicit 0 is kept; null or
+  # an unset key (for example after helm upgrade --reuse-values from 0.12.0)
+  # renders 60. "" or a value that is not a non-negative integer fails the
+  # render.
+  terminationGracePeriodSeconds: 60
+
   # Service configuration
   service:
     type: ClusterIP
     port: 8081
     annotations: {}
 
-  # Probes
+  # Probes. /healthz answers 200 while the process runs. /readyz answers 200
+  # once the edge-proxy has connected its stream to NOFire, and 503 from
+  # SIGTERM on, so a rollout waits for the new pod's stream before it stops the
+  # old pod. /readyz needs Edge v3.13.0 or later; set readinessProbe.httpGet.path
+  # to /healthz (and stream.protocolVersion to 2) when you pin an older image.
+  # The chart fails the render when the image tag is older than v3.13.0 and
+  # the path is /readyz or the protocol version is 3 or higher.
   livenessProbe:
     httpGet:
       path: /healthz
@@ -474,7 +493,7 @@ edgeProxy:
     periodSeconds: 10
   readinessProbe:
     httpGet:
-      path: /healthz
+      path: /readyz
       port: 8081
     initialDelaySeconds: 5
     periodSeconds: 5
