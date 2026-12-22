@@ -42,7 +42,7 @@ helm install nofire-edge nofire/nofire-edge \
 | `edgeProxy.readinessProbe.httpGet.path` | Readiness path for `edge-proxy`. `/readyz` answers 200 once the stream to NOFire is connected and 503 from `SIGTERM` on. It stays 200 if the stream drops later. It needs Edge v3.14.0 or later: set `/healthz` when you pin an older image. The chart refuses to render `/readyz` with an image tag older than v3.14.0. | `/readyz` | No |
 | `edgeProxy.livenessProbe.httpGet.path` | Liveness path for `edge-proxy`. `/healthz` answers 200 while the process runs. | `/healthz` | No |
 | `edgeProxy.terminationGracePeriodSeconds` | Seconds Kubernetes waits after `SIGTERM` before it kills the `edge-proxy` pod. The proxy waits up to 35s for the requests it took, then closes the stream; its whole shutdown takes about 51s in the worst case, which leaves 9s of headroom. An explicit `0` is kept; `null` or an unset key (for example after `helm upgrade --reuse-values` from 0.13.0) renders `60`. Must be a non-negative integer: `""` or a non-numeric value fails the render. | `60` | No |
-| `edgeProxy.stream.protocolVersion` | Stream protocol version the agent announces. `3` needs Edge v3.14.0 or later; set `2` for v3.11.0 to v3.13.x and `1` for older images. The chart refuses to render `3` with an image tag older than v3.14.0. | `3` | No |
+| `edgeProxy.stream.protocolVersion` | Stream protocol version the agent announces. `3` needs Edge v3.14.0 or later; set `2` for v3.11.0 to v3.13.x and `1` for older images. The chart refuses to render `3` with an image tag older than v3.14.0, and `2` with one older than v3.11.0. With `null`, the agent announces the version its own image supports. | `3` | No |
 | `godebug` | `GODEBUG` for the edge and edge-proxy containers. The default turns off MPTCP listeners (CVE-2026-98432). `""` omits it; a `GODEBUG` entry in `env` overrides it on edge. | `multipathtcp=0` | No |
 
 ## Restart Command
@@ -192,13 +192,15 @@ announces stream protocol 3 and gives the `edge-proxy` pod a 60s grace period.
 Edge v3.13.x and older have no `/readyz` endpoint and do not support protocol 3,
 so the chart now fails the render, with a message that names the setting, when
 the `edge-proxy` image tag is older than v3.14.0 and the readiness path is
-`/readyz` or the protocol version is 3 or higher. Tags that are not versions
-(digests, `latest`) are not checked.
+`/readyz` or the protocol version is 3 or higher. It also fails for protocol 2
+with an image older than v3.11.0. Tags that are not versions (digests, `latest`)
+are not checked.
 
 - `helm upgrade --reuse-values` keeps every value of the 0.13.0 release,
   `image.tag: v3.13.0` included. The image does not change: you keep Edge
   v3.13.0 on `/healthz` with protocol 2. Only `edgeProxy.terminationGracePeriodSeconds`,
-  which 0.13.0 did not have, takes the new default of 60.
+  which 0.13.0 did not have, becomes 60. Helm does not merge in the new chart's
+  defaults here, so the template itself supplies the 60 for the missing key.
 - `helm upgrade --reuse-values --set image.tag=v3.14.0` runs v3.14.0 but keeps
   the old `/healthz` readiness probe and protocol 2, so a rollout does not wait
   for the new pod's stream: a rollout can briefly leave no pod connected.

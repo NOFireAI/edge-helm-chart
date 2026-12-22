@@ -462,7 +462,8 @@ edgeProxy:
     # the stream on shutdown only after every request it took has sent its
     # reply, which Edge v3.14.0 and later do. Set it to 2 when you pin
     # image.tag v3.11.0 to v3.13.x, and to 1 for an older image. The chart
-    # fails the render for 3 with an image tag older than v3.14.0.
+    # fails the render for 3 with an image tag older than v3.14.0, and for 2
+    # with one older than v3.11.0. With null, the agent uses its own default.
     protocolVersion: 3
 
   # HTTP client settings for backend connections
@@ -503,8 +504,8 @@ edgeProxy:
   # SIGTERM on, so a rollout waits for the new pod's stream before it stops the
   # old pod. It stays 200 when the stream drops later, so a NOFire outage does
   # not make the pod NotReady. /readyz needs Edge v3.14.0 or later; set
-  # readinessProbe.httpGet.path to /healthz (and stream.protocolVersion to 2)
-  # when you pin an older image. The chart fails the render when the image tag
+  # readinessProbe.httpGet.path to /healthz (and lower stream.protocolVersion,
+  # see above) when you pin an older image. The chart fails the render when the image tag
   # is older than v3.14.0 and the path is /readyz or the protocol version is 3
   # or higher.
   livenessProbe:

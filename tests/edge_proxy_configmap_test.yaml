@@ -177,3 +177,29 @@ tests:
       - matchRegex:
           path: data["config.json"]
           pattern: '"protocolVersion": 3\b'
+
+  - it: omits a null stream protocol version so the agent uses its own default
+    template: templates/edge-proxy-configmap.yaml
+    set:
+      edgeProxy.enabled: true
+      edgeProxy.stream.protocolVersion: null
+    asserts:
+      - notMatchRegex:
+          path: data["config.json"]
+          pattern: 'protocolVersion'
+      - matchRegex:
+          path: data["config.json"]
+          pattern: '"keepaliveTimeout": "10s"\s*\},'
+
+  - it: omits an empty stream protocol version so the agent uses its own default
+    template: templates/edge-proxy-configmap.yaml
+    set:
+      edgeProxy.enabled: true
+      edgeProxy.stream.protocolVersion: ""
+    asserts:
+      - notMatchRegex:
+          path: data["config.json"]
+          pattern: 'protocolVersion'
+      - matchRegex:
+          path: data["config.json"]
+          pattern: '"keepaliveTimeout": "10s"\s*\},'

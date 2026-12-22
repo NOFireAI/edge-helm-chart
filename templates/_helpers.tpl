@@ -135,7 +135,9 @@ nofire-edge.edgeProxy.versionGuard fails the render when the edge-proxy image
 is older than Edge v3.14.0 but the values ask for what only v3.14.0 has: the
 /readyz readiness path or stream protocol 3. Such a pod would never turn
 Ready, so the rollout would stall. A leftover image.tag pin from chart 0.13.0
-(for example via --reset-then-reuse-values) is the usual cause. Tags that are
+(for example via --reset-then-reuse-values) is the usual cause. It also fails
+for protocol 2 with an image older than v3.11.0: that agent ignores the
+connector key NOFire sends. Tags that are
 not semver (digests, "latest", branch builds) are not checked. Pre-releases of
 v3.14.0 (v3.14.0-rc1) count as v3.14.0: "<3.14.0-0" is below every 3.14.0
 pre-release. Writes nothing.
@@ -157,13 +159,15 @@ pre-release. Writes nothing.
 {{- $pv := toString (get $stream "protocolVersion") -}}
 {{- if regexMatch "^[0-9]+$" $pv -}}{{- $proto = atoi $pv -}}{{- end -}}
 {{- end -}}
+{{- /* Edge v3.11.0 is the first to route by connector key, which protocol 2 announces. */ -}}
+{{- $oldProto := ternary 1 2 (semverCompare "<3.11.0-0" (trimPrefix "v" $tag)) -}}
 {{- $bad := list -}}
 {{- if eq $path "/readyz" -}}{{- $bad = append $bad "edgeProxy.readinessProbe.httpGet.path is /readyz" -}}{{- end -}}
 {{- if ge $proto 3 -}}{{- $bad = append $bad (printf "edgeProxy.stream.protocolVersion is %d" $proto) -}}{{- end -}}
 {{- if $bad -}}
-{{- /* Edge v3.11.0 is the first to route by connector key, which protocol 2 announces. */ -}}
-{{- $oldProto := ternary 1 2 (semverCompare "<3.11.0-0" (trimPrefix "v" $tag)) -}}
 {{- fail (printf "edge-proxy image tag %q is older than Edge v3.14.0, but %s. Edge v3.13.x and older have no /readyz endpoint and do not support stream protocol 3, so the pod would never become ready. This usually comes from an image.tag or edgeProxy.image.tag pinned for chart 0.13.0 (for example brought back by helm upgrade --reset-then-reuse-values). Either use Edge v3.14.0 or later (remove the pin or set the tag to v3.14.0), or keep the older image and set edgeProxy.readinessProbe.httpGet.path to /healthz and edgeProxy.stream.protocolVersion to %d." $tag (join " and " $bad) $oldProto) -}}
+{{- else if gt $proto $oldProto -}}
+{{- fail (printf "edge-proxy image tag %q is older than Edge v3.11.0, but edgeProxy.stream.protocolVersion is %d. Protocol 2 tells NOFire that the agent routes each request by its connector key, which Edge v3.10.x and older do not do, so with two connections of one type a request can reach the wrong backend. Either use Edge v3.11.0 or later, or keep the older image and set edgeProxy.stream.protocolVersion to 1." $tag $proto) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

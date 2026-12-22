@@ -22,8 +22,12 @@ data:
         "maxMessageSize": {{ .Values.edgeProxy.stream.maxMessageSize | int }},
         "maxConcurrent": {{ .Values.edgeProxy.stream.maxConcurrent }},
         "keepaliveTime": {{ .Values.edgeProxy.stream.keepaliveTime | quote }},
-        "keepaliveTimeout": {{ .Values.edgeProxy.stream.keepaliveTimeout | quote }},
-        "protocolVersion": {{ .Values.edgeProxy.stream.protocolVersion }}
+        "keepaliveTimeout": {{ .Values.edgeProxy.stream.keepaliveTimeout | quote }}
+        {{- /* Without the key, the agent announces the version its own image supports. */}}
+        {{- $proto := .Values.edgeProxy.stream.protocolVersion }}
+        {{- if not (or (kindIs "invalid" $proto) (eq (toString $proto) "")) }},
+        "protocolVersion": {{ $proto }}
+        {{- end }}
       },
       "http": {
         "timeout": {{ .Values.edgeProxy.http.timeout | quote }},
