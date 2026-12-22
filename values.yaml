@@ -501,10 +501,12 @@ edgeProxy:
   # Probes. /healthz answers 200 while the process runs. /readyz answers 200
   # once the edge-proxy has connected its stream to NOFire, and 503 from
   # SIGTERM on, so a rollout waits for the new pod's stream before it stops the
-  # old pod. /readyz needs Edge v3.14.0 or later; set readinessProbe.httpGet.path
-  # to /healthz (and stream.protocolVersion to 2) when you pin an older image.
-  # The chart fails the render when the image tag is older than v3.14.0 and
-  # the path is /readyz or the protocol version is 3 or higher.
+  # old pod. It stays 200 when the stream drops later, so a NOFire outage does
+  # not make the pod NotReady. /readyz needs Edge v3.14.0 or later; set
+  # readinessProbe.httpGet.path to /healthz (and stream.protocolVersion to 2)
+  # when you pin an older image. The chart fails the render when the image tag
+  # is older than v3.14.0 and the path is /readyz or the protocol version is 3
+  # or higher.
   livenessProbe:
     httpGet:
       path: /healthz

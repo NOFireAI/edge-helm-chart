@@ -147,7 +147,10 @@ pre-release. Writes nothing.
 {{- if semverCompare "<3.14.0-0" (trimPrefix "v" $tag) -}}
 {{- $probe := .Values.edgeProxy.readinessProbe | default dict -}}
 {{- $path := "" -}}
-{{- if kindIs "map" $probe -}}{{- $path = dig "httpGet" "path" "" $probe | toString -}}{{- end -}}
+{{- if kindIs "map" $probe -}}
+{{- $httpGet := get $probe "httpGet" -}}
+{{- if kindIs "map" $httpGet -}}{{- $path = get $httpGet "path" | toString -}}{{- end -}}
+{{- end -}}
 {{- $stream := .Values.edgeProxy.stream | default dict -}}
 {{- $proto := 0 -}}
 {{- if kindIs "map" $stream -}}
@@ -158,7 +161,9 @@ pre-release. Writes nothing.
 {{- if eq $path "/readyz" -}}{{- $bad = append $bad "edgeProxy.readinessProbe.httpGet.path is /readyz" -}}{{- end -}}
 {{- if ge $proto 3 -}}{{- $bad = append $bad (printf "edgeProxy.stream.protocolVersion is %d" $proto) -}}{{- end -}}
 {{- if $bad -}}
-{{- fail (printf "edge-proxy image tag %q is older than Edge v3.14.0, but %s. Edge v3.13.x and older have no /readyz endpoint and do not support stream protocol 3, so the pod would never become ready. This usually comes from an image.tag or edgeProxy.image.tag pinned for chart 0.13.0 (for example brought back by helm upgrade --reset-then-reuse-values). Either use Edge v3.14.0 or later (remove the pin or set the tag to v3.14.0), or keep the older image and set edgeProxy.readinessProbe.httpGet.path to /healthz and edgeProxy.stream.protocolVersion to 2." $tag (join " and " $bad)) -}}
+{{- /* Edge v3.11.0 is the first to route by connector key, which protocol 2 announces. */ -}}
+{{- $oldProto := ternary 1 2 (semverCompare "<3.11.0-0" (trimPrefix "v" $tag)) -}}
+{{- fail (printf "edge-proxy image tag %q is older than Edge v3.14.0, but %s. Edge v3.13.x and older have no /readyz endpoint and do not support stream protocol 3, so the pod would never become ready. This usually comes from an image.tag or edgeProxy.image.tag pinned for chart 0.13.0 (for example brought back by helm upgrade --reset-then-reuse-values). Either use Edge v3.14.0 or later (remove the pin or set the tag to v3.14.0), or keep the older image and set edgeProxy.readinessProbe.httpGet.path to /healthz and edgeProxy.stream.protocolVersion to %d." $tag (join " and " $bad) $oldProto) -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}

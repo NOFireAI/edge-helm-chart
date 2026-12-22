@@ -20,6 +20,32 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: 'edge-proxy image tag "3\.11\.2" is older than Edge v3\.14\.0'
+  - it: recommends protocol 2 for a v3.11.0 image
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      image.tag: v3.11.0
+    asserts:
+      - failedTemplate:
+          errorPattern: 'edgeProxy\.stream\.protocolVersion to 2\.$'
+  - it: recommends protocol 1 for an image older than v3.11.0
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      image.tag: v3.10.0
+    asserts:
+      - failedTemplate:
+          errorPattern: 'edgeProxy\.stream\.protocolVersion to 1\.$'
+  - it: names the setting to fix when readinessProbe.httpGet is not a map
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      image.tag: v3.13.0
+      edgeProxy.readinessProbe:
+        httpGet: not-a-map
+    asserts:
+      - failedTemplate:
+          errorPattern: 'but edgeProxy\.stream\.protocolVersion is 3\. '
   - it: fails for a v3.13.0 image on /healthz that still announces protocol 3
     template: templates/edge-proxy-deployment.yaml
     set:
@@ -151,3 +177,19 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: 'must be a non-negative integer number of seconds \(got 30\.5\)'
+  - it: fails on a negative terminationGracePeriodSeconds
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      edgeProxy.terminationGracePeriodSeconds: -5
+    asserts:
+      - failedTemplate:
+          errorPattern: 'must be a non-negative integer number of seconds \(got -5\)'
+  - it: fails on a negative terminationGracePeriodSeconds given as a string
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      edgeProxy.terminationGracePeriodSeconds: "-5"
+    asserts:
+      - failedTemplate:
+          errorPattern: 'must be a non-negative integer number of seconds \(got "-5"\)'
