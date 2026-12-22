@@ -7,9 +7,9 @@ image:
   repository: nofireai/edge
   pullPolicy: Always
   # Overrides the image tag, which otherwise defaults to the chart appVersion.
-  # Released tags carry the "v" prefix (nofireai/edge:v3.12.0); a bare "3.12.0"
+  # Released tags carry the "v" prefix (nofireai/edge:v3.13.0); a bare "3.13.0"
   # does not exist in the registry.
-  tag: "v3.12.0"
+  tag: "v3.13.0"
 
 # Image pull secrets
 imagePullSecrets: []
@@ -336,7 +336,7 @@ config:
       # Restart command, off by default. When enabled, the agent restarts a
       # Deployment (a rollout restart: it patches the pod template annotations)
       # in one of the namespaces below when the Control Room asks with a signed
-      # command. Needs an agent version that supports the restart command.
+      # command. Needs Edge v3.13.0 or later.
       # With rbac.create the chart adds a Role and RoleBinding with get and
       # patch on Deployments in each listed namespace; the ClusterRole stays
       # read-only. The block is left out of config.json while disabled.

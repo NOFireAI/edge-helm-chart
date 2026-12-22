@@ -60,7 +60,7 @@ config:
           - "<public key from the Control Room>"
 ```
 
-- It needs an agent version that supports the restart command.
+- It needs Edge v3.13.0 or later.
 - With `rbac.create: true`, the chart adds one Role and one RoleBinding, both named `<fullname>-restart`, in each listed namespace. The Role grants `get` and `patch` on `apps/deployments` and nothing else, bound to the agent's ServiceAccount. With `rbac.create: false`, create the equivalent Roles yourself.
 - The ClusterRole stays read-only. No namespace outside the list is affected.
 - The render fails if `enabled` is true and `namespaces` or `signingKeys` is empty, or if a namespace is not a valid name (a lowercase DNS-1123 label) or is listed twice.
