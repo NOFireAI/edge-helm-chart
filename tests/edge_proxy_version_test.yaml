@@ -1,0 +1,232 @@
+suite: edge-proxy version guard and grace period
+templates:
+  - templates/edge-proxy-deployment.yaml
+  # Included by the deployment for its checksum annotation.
+  - templates/edge-proxy-configmap.yaml
+tests:
+  - it: fails for a v3.13.0 image with the /readyz probe and protocol 3 defaults
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      image.tag: v3.13.0
+    asserts:
+      - failedTemplate:
+          errorPattern: 'edge-proxy image tag "v3\.13\.0" is older than Edge v3\.14\.0, but edgeProxy\.readinessProbe\.httpGet\.path is /readyz and edgeProxy\.stream\.protocolVersion is 3\..*set edgeProxy\.readinessProbe\.httpGet\.path to /healthz and edgeProxy\.stream\.protocolVersion to 2\.'
+  - it: fails for an old edgeProxy.image.tag even when image.tag is current
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      edgeProxy.image.tag: "3.11.2"
+    asserts:
+      - failedTemplate:
+          errorPattern: 'edge-proxy image tag "3\.11\.2" is older than Edge v3\.14\.0'
+  - it: recommends protocol 2 for a v3.11.0 image
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      image.tag: v3.11.0
+    asserts:
+      - failedTemplate:
+          errorPattern: 'edgeProxy\.stream\.protocolVersion to 2\.$'
+  - it: recommends protocol 1 for an image older than v3.11.0
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      image.tag: v3.10.0
+    asserts:
+      - failedTemplate:
+          errorPattern: 'edgeProxy\.stream\.protocolVersion to 1\.$'
+  - it: names the setting to fix when readinessProbe.httpGet is not a map
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      image.tag: v3.13.0
+      edgeProxy.readinessProbe:
+        httpGet: not-a-map
+    asserts:
+      - failedTemplate:
+          errorPattern: 'but edgeProxy\.stream\.protocolVersion is 3\. '
+  - it: fails for a v3.13.0 image on /healthz that still announces protocol 3
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      image.tag: v3.13.0
+      edgeProxy.readinessProbe.httpGet.path: /healthz
+    asserts:
+      - failedTemplate:
+          errorPattern: 'but edgeProxy\.stream\.protocolVersion is 3\. '
+  - it: fails for a v3.13.0 image on /readyz with protocol 2
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      image.tag: v3.13.0
+      edgeProxy.stream.protocolVersion: 2
+    asserts:
+      - failedTemplate:
+          errorPattern: 'but edgeProxy\.readinessProbe\.httpGet\.path is /readyz\. '
+  - it: renders a v3.13.0 image on /healthz with protocol 2
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      image.tag: v3.13.0
+      edgeProxy.readinessProbe.httpGet.path: /healthz
+      edgeProxy.stream.protocolVersion: 2
+    asserts:
+      - notFailedTemplate: {}
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: nofireai/edge-proxy:v3.13.0
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /healthz
+  - it: fails for a v3.10.2 image on /healthz that announces protocol 2
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      image.tag: v3.10.2
+      edgeProxy.readinessProbe.httpGet.path: /healthz
+      edgeProxy.stream.protocolVersion: 2
+    asserts:
+      - failedTemplate:
+          errorPattern: 'edge-proxy image tag "v3\.10\.2" is older than Edge v3\.11\.0, but edgeProxy\.stream\.protocolVersion is 2\..*set edgeProxy\.stream\.protocolVersion to 1\.$'
+  - it: renders a v3.10.2 image on /healthz with protocol 1
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      image.tag: v3.10.2
+      edgeProxy.readinessProbe.httpGet.path: /healthz
+      edgeProxy.stream.protocolVersion: 1
+    asserts:
+      - notFailedTemplate: {}
+  - it: renders a v3.11.0 image on /healthz with protocol 2
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      image.tag: v3.11.0
+      edgeProxy.readinessProbe.httpGet.path: /healthz
+      edgeProxy.stream.protocolVersion: 2
+    asserts:
+      - notFailedTemplate: {}
+  - it: renders an old image on /healthz without a protocol version
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      image.tag: v3.10.2
+      edgeProxy.readinessProbe.httpGet.path: /healthz
+      edgeProxy.stream.protocolVersion: null
+    asserts:
+      - notFailedTemplate: {}
+  - it: renders a v3.14.0 image with the defaults
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      image.tag: v3.14.0
+    asserts:
+      - notFailedTemplate: {}
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: nofireai/edge-proxy:v3.14.0
+  - it: renders a v3.14.0 pre-release with the defaults
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      image.tag: v3.14.0-rc1
+    asserts:
+      - notFailedTemplate: {}
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: nofireai/edge-proxy:v3.14.0-rc1
+  - it: renders a later version with the defaults
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      image.tag: v3.14.1
+    asserts:
+      - notFailedTemplate: {}
+  - it: fails for a v3.13.x pre-release with the defaults
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      image.tag: v3.13.1-rc1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'edge-proxy image tag "v3\.13\.1-rc1" is older than Edge v3\.14\.0'
+  - it: skips the check for a digest tag
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      image.tag: sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    asserts:
+      - notFailedTemplate: {}
+  - it: skips the check for the latest tag
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      image.tag: latest
+    asserts:
+      - notFailedTemplate: {}
+  - it: skips the check for a branch build tag
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      image.tag: main-abc1234
+    asserts:
+      - notFailedTemplate: {}
+  - it: renders nothing and does not fail when edgeProxy is disabled
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: false
+      image.tag: v3.13.0
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders a string terminationGracePeriodSeconds of "30" as 30
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      edgeProxy.terminationGracePeriodSeconds: "30"
+    asserts:
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 30
+  - it: fails on an empty terminationGracePeriodSeconds
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      edgeProxy.terminationGracePeriodSeconds: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: 'edgeProxy.terminationGracePeriodSeconds must be a non-negative integer number of seconds (got ""); remove it or set null for the default of 60'
+  - it: fails on a non-numeric terminationGracePeriodSeconds
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      edgeProxy.terminationGracePeriodSeconds: abc
+    asserts:
+      - failedTemplate:
+          errorMessage: 'edgeProxy.terminationGracePeriodSeconds must be a non-negative integer number of seconds (got "abc"); remove it or set null for the default of 60'
+  - it: fails on a fractional terminationGracePeriodSeconds
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      edgeProxy.terminationGracePeriodSeconds: 30.5
+    asserts:
+      - failedTemplate:
+          errorPattern: 'must be a non-negative integer number of seconds \(got 30\.5\)'
+  - it: fails on a negative terminationGracePeriodSeconds
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      edgeProxy.terminationGracePeriodSeconds: -5
+    asserts:
+      - failedTemplate:
+          errorPattern: 'must be a non-negative integer number of seconds \(got -5\)'
+  - it: fails on a negative terminationGracePeriodSeconds given as a string
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      edgeProxy.terminationGracePeriodSeconds: "-5"
+    asserts:
+      - failedTemplate:
+          errorPattern: 'must be a non-negative integer number of seconds \(got "-5"\)'

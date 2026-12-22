@@ -59,7 +59,7 @@ tests:
               maxSurge: 1
       - equal:
           path: spec.template.spec.containers[0].image
-          value: nofireai/edge:v3.13.0
+          value: nofireai/edge:v3.14.0
   - it: defaults edge-proxy Deployment to zero-downtime RollingUpdate and explicit progressDeadlineSeconds
     template: templates/edge-proxy-deployment.yaml
     set:
@@ -80,4 +80,49 @@ tests:
               maxSurge: 1
       - equal:
           path: spec.template.spec.containers[0].image
-          value: nofireai/edge-proxy:v3.13.0
+          value: nofireai/edge-proxy:v3.14.0
+  - it: probes edge-proxy readiness on /readyz and liveness on /healthz
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /readyz
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.path
+          value: /healthz
+  - it: defaults edge-proxy terminationGracePeriodSeconds to 60
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 60
+  - it: keeps an explicit edge-proxy terminationGracePeriodSeconds of 0
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      edgeProxy.terminationGracePeriodSeconds: 0
+    asserts:
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 0
+  - it: falls back to 60 when edge-proxy terminationGracePeriodSeconds is null
+    template: templates/edge-proxy-deployment.yaml
+    set:
+      edgeProxy.enabled: true
+      edgeProxy.terminationGracePeriodSeconds: null
+    asserts:
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 60
+  - it: falls back to 60 when --reuse-values from 0.13.0 omits terminationGracePeriodSeconds
+    template: templates/edge-proxy-deployment.yaml
+    values:
+      - values/reuse-values-0.13.0-edge-proxy.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 60

@@ -1,4 +1,5 @@
 {{- if .Values.edgeProxy.enabled }}
+{{- include "nofire-edge.edgeProxy.versionGuard" . }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -31,6 +32,7 @@ spec:
       {{- end }}
       serviceAccountName: {{ include "nofire-edge.edgeProxy.serviceAccountName" . }}
       restartPolicy: Always
+      terminationGracePeriodSeconds: {{ include "nofire-edge.edgeProxy.terminationGracePeriodSeconds" . }}
       containers:
         - name: edge-proxy
           image: {{ include "nofire-edge.edgeProxy.image" . }}
